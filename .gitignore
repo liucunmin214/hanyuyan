@@ -7,8 +7,11 @@ build/
 *.o
 *.res
 
-# 安装包构建中间文件（仅保留 dist/ 下的成品安装包）
+# 安装包构建中间文件
 installer/*.tmp
+
+# 安装包成品不入库，仅作为 GitHub Release 附件分发（源码仓库保持轻量）
+dist/
 
 # 临时文件
 *.tmp
