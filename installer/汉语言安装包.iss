@@ -2,8 +2,8 @@
 ; 用 ISCC.exe 编译：dist\汉语言安装包.exe
 
 #define MyAppName "汉语言"
-#define MyAppVersion "1.1.1"
-#define MyAppExeName "hanedit.exe"
+#define MyAppVersion "2.1.1"
+#define MyAppExeName "IDE\汉语言IDE.exe"
 
 [Setup]
 AppId={{8F1A5C2E-4B7D-4E93-9A61-2C8D5E7B3F10}
@@ -31,19 +31,22 @@ Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加选项:"; Flags: unchecked
 Name: "addtopath"; Description: "把安装目录加入 PATH（命令行可直接使用 han.exe）"; GroupDescription: "附加选项:"; Flags: checkedonce
-Name: "associate"; Description: "把 .汉 文件关联到汉语言编辑器"; GroupDescription: "附加选项:"; Flags: checkedonce
+Name: "associate"; Description: "把 .汉 文件关联到汉语言 IDE"; GroupDescription: "附加选项:"; Flags: checkedonce
 
 [Files]
 Source: "..\build\han.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\build\hanedit.exe"; DestDir: "{app}"; Flags: ignoreversion
+; 新版 IDE（Electron），编译器随附一份到 resources，供 IDE 直接调用
+Source: "..\editor-app\out\汉语言IDE-win32-x64\*"; DestDir: "{app}\IDE"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\han.exe"; DestDir: "{app}\IDE\resources"; Flags: ignoreversion
 Source: "..\doc\*"; DestDir: "{app}\doc"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\examples\*"; DestDir: "{app}\examples"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\汉语言编辑器"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\汉语言 IDE"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\汉语言教程"; Filename: "{app}\doc\教程\教程.html"
 Name: "{group}\卸载汉语言"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\汉语言编辑器"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autodesktop}\汉语言 IDE"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
 ; 记录安装目录，编辑器找不到同目录 han.exe 时也能兜底
@@ -60,7 +63,7 @@ Root: HKCU; Subkey: "Software\Classes\HanLang.Source\shell\open\command"; ValueT
     ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: associate; Flags: uninsdeletekey
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "启动汉语言编辑器"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "启动汉语言 IDE"; Flags: nowait postinstall skipifsilent
 
 [Code]
 { 把安装目录追加到用户 PATH（不覆盖原有内容，重复安装不重复添加） }

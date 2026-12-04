@@ -19,7 +19,16 @@ typedef enum {
 
     TK_KW_FN,          /* 函数 / 定义 */
     TK_KW_RETURN,      /* 返回 */
-    TK_KW_VAR,         /* 变量 / 令 */
+    TK_KW_VAR,         /* 变量 / 令（已废弃，解析层提示改用新定义词） */
+    TK_KW_NUMVAR,      /* 数字变量（整数） */
+    TK_KW_FLOATVAR,    /* 小数变量 */
+    TK_KW_STRVAR,      /* 字符变量（任意文字） */
+    TK_KW_ALPHAVAR,    /* 字母变量（纯英文字母） */
+    TK_KW_BOOLVAR,     /* 布尔变量 */
+    TK_KW_LISTVAR,     /* 列表变量 */
+    TK_KW_DICTVAR,     /* 字典变量 */
+    TK_KW_FUNCVAR,     /* 函数变量 */
+    TK_KW_INPUT,       /* 输入 */
     TK_KW_CONST,       /* 常量 */
     TK_KW_IF,          /* 如果 / 若 */
     TK_KW_ELSE,        /* 否则 / 不然 */

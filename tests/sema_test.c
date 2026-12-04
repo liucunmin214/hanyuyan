@@ -35,19 +35,19 @@ static int error_count(ChArena *a, const char *src) {
 
 static void t_type_inference_int(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = 42\n"), "整数推断无错误");
+    CHECK(check_str(a, "数字变量 x = 42\n"), "整数推断无错误");
     ch_arena_destroy(a);
 }
 
 static void t_type_inference_float(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = 3.14\n"), "小数推断无错误");
+    CHECK(check_str(a, "小数变量 x = 3.14\n"), "小数推断无错误");
     ch_arena_destroy(a);
 }
 
 static void t_type_inference_string(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = \"hi\"\n"), "文字推断无错误");
+    CHECK(check_str(a, "字符变量 x = \"hi\"\n"), "文字推断无错误");
     ch_arena_destroy(a);
 }
 
@@ -60,7 +60,7 @@ static void t_undefined_var(void) {
 
 static void t_duplicate_def(void) {
     ChArena *a = ch_arena_new();
-    int errs = error_count(a, "变量 x = 1\n变量 x = 2\n");
+    int errs = error_count(a, "数字变量 x = 1\n数字变量 x = 2\n");
     CHECK(errs > 0, "重复定义应报错");
     ch_arena_destroy(a);
 }
@@ -69,7 +69,7 @@ static void t_func_call_ok(void) {
     ChArena *a = ch_arena_new();
     CHECK(check_str(a,
         "函数 加(甲: 整数, 乙: 整数) -> 整数\n  返回 甲 + 乙\n结束\n"
-        "变量 r = 加(1, 2)\n"), "合法函数调用无错误");
+        "数字变量 r = 加(1, 2)\n"), "合法函数调用无错误");
     ch_arena_destroy(a);
 }
 
@@ -77,7 +77,7 @@ static void t_func_call_arg_count(void) {
     ChArena *a = ch_arena_new();
     int errs = error_count(a,
         "函数 加(甲: 整数, 乙: 整数) -> 整数\n  返回 甲 + 乙\n结束\n"
-        "变量 r = 加(1)\n");
+        "数字变量 r = 加(1)\n");
     CHECK(errs > 0, "参数数量不匹配应报错");
     ch_arena_destroy(a);
 }
@@ -113,31 +113,31 @@ static void t_break_inside_loop(void) {
 
 static void t_arith_int(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = 1 + 2 * 3\n"), "整数算术无错误");
+    CHECK(check_str(a, "数字变量 x = 1 + 2 * 3\n"), "整数算术无错误");
     ch_arena_destroy(a);
 }
 
 static void t_string_concat(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = \"a\" + \"b\"\n"), "文字拼接无错误");
+    CHECK(check_str(a, "字符变量 x = \"a\" + \"b\"\n"), "文字拼接无错误");
     ch_arena_destroy(a);
 }
 
 static void t_comparison(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = 1 < 2\n变量 y = 3 == 3\n"), "比较运算无错误");
+    CHECK(check_str(a, "布尔变量 x = 1 < 2\n布尔变量 y = 3 == 3\n"), "比较运算无错误");
     ch_arena_destroy(a);
 }
 
 static void t_logical_ops(void) {
     ChArena *a = ch_arena_new();
-    CHECK(check_str(a, "变量 x = 真 && 假 || 真\n"), "逻辑运算无错误");
+    CHECK(check_str(a, "布尔变量 x = 真 && 假 || 真\n"), "逻辑运算无错误");
     ch_arena_destroy(a);
 }
 
 static void t_annot_mismatch(void) {
     ChArena *a = ch_arena_new();
-    int errs = error_count(a, "变量 x: 整数 = \"文字\"\n");
+    int errs = error_count(a, "数字变量 x = \"文字\"\n");
     CHECK(errs > 0, "类型标注不匹配应报错");
     ch_arena_destroy(a);
 }
@@ -145,14 +145,14 @@ static void t_annot_mismatch(void) {
 static void t_list_index(void) {
     ChArena *a = ch_arena_new();
     CHECK(check_str(a,
-        "变量 arr = [1, 2, 3]\n变量 x = arr[0]\n"), "列表索引无错误");
+        "列表变量 arr = [1, 2, 3]\n数字变量 x = arr[0]\n"), "列表索引无错误");
     ch_arena_destroy(a);
 }
 
 static void t_forward_ref(void) {
     ChArena *a = ch_arena_new();
     CHECK(check_str(a,
-        "变量 r = 加(1, 2)\n"
+        "数字变量 r = 加(1, 2)\n"
         "函数 加(甲: 整数, 乙: 整数) -> 整数\n  返回 甲 + 乙\n结束\n"),
         "函数前向引用无错误");
     ch_arena_destroy(a);

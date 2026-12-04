@@ -105,7 +105,7 @@ static void t_print(void) {
 static void t_var_store_load(void) {
     ChArena *a = ch_arena_new();
     IrModule *m = gen(a,
-        "函数 f() -> 整数\n  变量 x = 5\n  返回 x\n结束\n");
+        "函数 f() -> 整数\n  数字变量 x = 5\n  返回 x\n结束\n");
     CHECK(has_op(m->funcs[0], IR_STORE), "生成存储指令");
     CHECK(has_op(m->funcs[0], IR_LOAD), "生成加载指令");
     ch_arena_destroy(a);

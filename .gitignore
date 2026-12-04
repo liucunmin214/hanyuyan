@@ -20,3 +20,15 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# Electron IDE 构建产物与依赖
+editor-app/node_modules/
+editor-app/dist/
+editor-app/out/
+
+# 示例编译产物
+examples/*.exe
+
+# Trae 本地配置与临时产物
+.trae/
+.trae-html-share-packages/

@@ -14,10 +14,12 @@ static const ChBuiltin g_builtins[] = {
     { "文字转数",   "rt_str_to_float", 1, { TY_STRING }, TY_FLOAT },
     { "转文字",     "",                1, { TY_UNKNOWN }, TY_STRING },
 
-    /* 键盘输入（读一行，无提示符；提示请先用 打印） */
-    { "输入文字",   "rt_input_str",    0, { TY_VOID }, TY_STRING },
-    { "输入整数",   "rt_input_int",    0, { TY_VOID }, TY_INT },
-    { "输入数",     "rt_input_float",  0, { TY_VOID }, TY_FLOAT },
+    /* 键盘输入（读一行，无提示符；提示请先用 打印）。
+     * 「输入 变量」语句的降糖目标；旧 输入文字/输入整数/输入数 已废弃 */
+    { "读文字",     "rt_input_str",    0, { TY_VOID }, TY_STRING },
+    { "读整数",     "rt_input_int",    0, { TY_VOID }, TY_INT },
+    { "读小数",     "rt_input_float",  0, { TY_VOID }, TY_FLOAT },
+    { "读字母",     "rt_input_alpha",  0, { TY_VOID }, TY_STRING },
 
     /* 列表 */
     { "列表创建",   "rt_list_new",     0, { TY_VOID }, TY_LIST },

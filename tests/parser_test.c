@@ -37,7 +37,7 @@ static void t_var_decl(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = 42\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = 42\n", &n);
     CHECK(n == 1, "变量声明数量");
     CHECK(decls[0]->as.decl->kind == DECL_VAR, "声明类型为变量");
     CHECK(strcmp(decls[0]->as.decl->name, "x") == 0, "变量名为x");
@@ -99,7 +99,7 @@ static void t_binary_ops(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = 1 + 2 * 3 - 4 / 2\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = 1 + 2 * 3 - 4 / 2\n", &n);
     Expr *e = decls[0]->as.decl->u.var.init;
     /* 1 + (2*3) - (4/2) => 减法在最外层 */
     CHECK(e->kind == EX_BINARY, "最外层为二元");
@@ -111,7 +111,7 @@ static void t_power_right_assoc(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = 2 ^ 3 ^ 2\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = 2 ^ 3 ^ 2\n", &n);
     Expr *e = decls[0]->as.decl->u.var.init;
     /* 右结合：2 ^ (3 ^ 2) */
     CHECK(e->kind == EX_BINARY && e->u.binary.op == TK_CARET, "最外层为幂");
@@ -123,7 +123,7 @@ static void t_unary(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = -5\n变量 y = !真\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = -5\n布尔变量 y = !真\n", &n);
     CHECK(decls[0]->as.decl->u.var.init->kind == EX_UNARY, "负号为一元");
     CHECK(decls[1]->as.decl->u.var.init->kind == EX_UNARY, "非为一元");
     ch_arena_destroy(a);
@@ -133,7 +133,7 @@ static void t_call(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = 加(1, 2)\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = 加(1, 2)\n", &n);
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_CALL, "表达式为调用");
     CHECK(e->u.call.nargs == 2, "参数数量为2");
@@ -144,7 +144,7 @@ static void t_list_literal(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = [1, 2, 3]\n", &n);
+    AstNode **decls = parse_str(a, &d, "列表变量 x = [1, 2, 3]\n", &n);
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_LIST, "表达式为列表");
     CHECK(e->u.list.count == 3, "列表长度为3");
@@ -155,7 +155,7 @@ static void t_index(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = arr[0]\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = arr[0]\n", &n);
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_INDEX, "表达式为索引");
     ch_arena_destroy(a);
@@ -165,7 +165,7 @@ static void t_string(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x = \"你好\"\n", &n);
+    AstNode **decls = parse_str(a, &d, "字符变量 x = \"你好\"\n", &n);
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_STRING, "表达式为文字");
     CHECK(strcmp(e->u.sval, "你好") == 0, "文字内容为你好");
@@ -213,7 +213,7 @@ static void t_var_with_type(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 x: 整数 = 1\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 x = 1\n", &n);
     CHECK(decls[0]->as.decl->u.var.annot != NULL, "有类型标注");
     CHECK(decls[0]->as.decl->u.var.annot->kind == TY_INT, "类型为整数");
     ch_arena_destroy(a);
@@ -311,7 +311,7 @@ static void t_interp_string(void) {
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
     /* "你好，{名字}" → 字面段 + 转文字(名字) 左结合相加 */
-    AstNode **decls = parse_str(a, &d, "变量 s = \"你好，{名字}\"\n", &n);
+    AstNode **decls = parse_str(a, &d, "字符变量 s = \"你好，{名字}\"\n", &n);
     CHECK(ch_diag_error_count(&d) == 0, "插值解析无错误");
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_BINARY && e->u.binary.op == TK_PLUS, "插值为拼接链");
@@ -328,7 +328,7 @@ static void t_interp_tail_segment(void) {
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
     /* "值={x}。" → 转文字(x) + "." 两段 */
-    AstNode **decls = parse_str(a, &d, "变量 s = \"值={x}。\"\n", &n);
+    AstNode **decls = parse_str(a, &d, "字符变量 s = \"值={x}。\"\n", &n);
     CHECK(ch_diag_error_count(&d) == 0, "带尾段插值无错误");
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_BINARY && e->u.binary.op == TK_PLUS, "尾段拼接");
@@ -345,7 +345,7 @@ static void t_interp_escape(void) {
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
     /* {{}} 转义为普通文字，不产生插值 */
-    AstNode **decls = parse_str(a, &d, "变量 s = \"{{x}}\"\n", &n);
+    AstNode **decls = parse_str(a, &d, "字符变量 s = \"{{x}}\"\n", &n);
     CHECK(ch_diag_error_count(&d) == 0, "转义无错误");
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_STRING, "转义后为普通文字");
@@ -357,7 +357,7 @@ static void t_varref_expr(void) {
     ChArena *a = ch_arena_new();
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
-    AstNode **decls = parse_str(a, &d, "变量 b = 【a】 + 1\n", &n);
+    AstNode **decls = parse_str(a, &d, "数字变量 b = 【a】 + 1\n", &n);
     CHECK(ch_diag_error_count(&d) == 0, "变量引用表达式无错误");
     Expr *e = decls[0]->as.decl->u.var.init;
     CHECK(e->kind == EX_BINARY && e->u.binary.lhs->kind == EX_IDENT,
@@ -402,7 +402,7 @@ static void t_varref_postfix(void) {
     ChDiagList d; ch_diag_init(&d, a);
     int n = 0;
     AstNode **decls = parse_str(a, &d,
-        "变量 x = 列表[【下标】]\n变量 y = 函数值(【参数】)\n", &n);
+        "数字变量 x = 列表[【下标】]\n数字变量 y = 函数值(【参数】)\n", &n);
     (void)decls;
     CHECK(ch_diag_error_count(&d) == 0, "变量引用可用于索引和参数");
     ch_arena_destroy(a);
@@ -414,7 +414,7 @@ static void t_indent_dict_in_interp(void) {
     int n = 0;
     /* 插值内的字典字面量：内层 } 不应终止插值 */
     AstNode **decls = parse_str(a, &d,
-        "变量 s = \"名字={ {k: 1}.k }\"\n", &n);
+        "字符变量 s = \"名字={ {k: 1}.k }\"\n", &n);
     (void)decls;
     CHECK(ch_diag_error_count(&d) == 0, "插值内字典无错误");
     ch_arena_destroy(a);
@@ -475,6 +475,77 @@ static void t_window_branch(void) {
     ch_arena_destroy(a);
 }
 
+static void t_typed_var_decls(void) {
+    ChArena *a = ch_arena_new();
+    ChDiagList d; ch_diag_init(&d, a);
+    int n = 0;
+    AstNode **decls = parse_str(a, &d,
+        "数字变量 a\n小数变量 b\n字符变量 c\n字母变量 d\n布尔变量 e\n列表变量 f\n字典变量 g\n", &n);
+    CHECK(ch_diag_error_count(&d) == 0, "七种定义词无初值声明无错误");
+    CHECK(n == 7, "声明数量为 7");
+    CHECK(decls[0]->as.decl->u.var.annot->kind == TY_INT, "数字变量标注整数");
+    CHECK(decls[1]->as.decl->u.var.annot->kind == TY_FLOAT, "小数变量标注小数");
+    CHECK(decls[2]->as.decl->u.var.annot->kind == TY_STRING, "字符变量标注文字");
+    CHECK(decls[3]->as.decl->u.var.annot->kind == TY_STRING, "字母变量标注文字");
+    CHECK(decls[4]->as.decl->u.var.annot->kind == TY_BOOL, "布尔变量标注布尔");
+    CHECK(decls[5]->as.decl->u.var.annot->kind == TY_LIST, "列表变量标注列表");
+    CHECK(decls[6]->as.decl->u.var.annot->kind == TY_DICT, "字典变量标注字典");
+    CHECK(decls[0]->as.decl->u.var.init->kind == EX_INT &&
+          decls[0]->as.decl->u.var.init->u.ival == 0, "数字变量默认初值 0");
+    CHECK(decls[1]->as.decl->u.var.init->kind == EX_FLOAT, "小数变量默认初值 0.0");
+    CHECK(decls[2]->as.decl->u.var.init->kind == EX_STRING, "字符变量默认空文字");
+    CHECK(decls[4]->as.decl->u.var.init->kind == EX_BOOL, "布尔变量默认假");
+    CHECK(decls[5]->as.decl->u.var.init->kind == EX_CALL, "列表变量默认初值列表创建()");
+    CHECK(decls[6]->as.decl->u.var.init->kind == EX_CALL, "字典变量默认初值字典创建()");
+    ch_arena_destroy(a);
+}
+
+static void t_input_stmt(void) {
+    ChArena *a = ch_arena_new();
+    ChDiagList d; ch_diag_init(&d, a);
+    int n = 0;
+    AstNode **decls = parse_str(a, &d,
+        "数字变量 甲\n输入 【甲】\n字符变量 名字\n输入 名字\n字母变量 代号\n输入 【代号】\n小数变量 分数\n输入 【分数】\n", &n);
+    CHECK(ch_diag_error_count(&d) == 0, "输入语句无错误");
+    Stmt *s1 = decls[1]->as.decl->u.stmt;
+    CHECK(s1->kind == ST_ASSIGN, "输入降糖为赋值");
+    CHECK(s1->u.assign.value->kind == EX_CALL, "输入降糖为函数调用");
+    CHECK(strcmp(s1->u.assign.value->u.call.callee->u.sval, "读整数") == 0,
+          "数字变量输入分派读整数");
+    Stmt *s3 = decls[3]->as.decl->u.stmt;
+    CHECK(s3->kind == ST_ASSIGN, "输入名字（无括号）降糖为赋值");
+    CHECK(strcmp(s3->u.assign.value->u.call.callee->u.sval, "读文字") == 0,
+          "字符变量输入分派读文字");
+    Stmt *s5 = decls[5]->as.decl->u.stmt;
+    CHECK(strcmp(s5->u.assign.value->u.call.callee->u.sval, "读字母") == 0,
+          "字母变量输入分派读字母");
+    Stmt *s7 = decls[7]->as.decl->u.stmt;
+    CHECK(strcmp(s7->u.assign.value->u.call.callee->u.sval, "读小数") == 0,
+          "小数变量输入分派读小数");
+    ch_arena_destroy(a);
+}
+
+static void t_var_deprecated(void) {
+    ChArena *a = ch_arena_new();
+    ChDiagList d; ch_diag_init(&d, a);
+    int n = 0;
+    AstNode **decls = parse_str(a, &d, "变量 x = 1\n", &n);
+    (void)decls;
+    CHECK(ch_diag_error_count(&d) >= 1, "旧「变量」定义报废弃错误");
+    ch_arena_destroy(a);
+}
+
+static void t_funcvar_requires_init(void) {
+    ChArena *a = ch_arena_new();
+    ChDiagList d; ch_diag_init(&d, a);
+    int n = 0;
+    AstNode **decls = parse_str(a, &d, "函数变量 算子 = 翻倍\n", &n);
+    CHECK(ch_diag_error_count(&d) == 0, "函数变量带初值无错误");
+    CHECK(decls[0]->as.decl->u.var.annot->kind == TY_FUNC, "函数变量标注函数类型");
+    CHECK(decls[0]->as.decl->u.var.init->kind == EX_IDENT, "函数变量初值为标识符");
+    ch_arena_destroy(a);
+}
+
 int main(void) {
     t_function_decl();
     t_var_decl();
@@ -510,6 +581,10 @@ int main(void) {
     t_varref_postfix();
     t_window_stmt();
     t_window_branch();
+    t_typed_var_decls();
+    t_input_stmt();
+    t_var_deprecated();
+    t_funcvar_requires_init();
     printf("解析器测试：通过 %d 例，失败 %d 例\n", passed, failed);
     return failed > 0 ? 1 : 0;
 }

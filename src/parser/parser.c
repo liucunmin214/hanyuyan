@@ -18,7 +18,23 @@ typedef struct {
     size_t       ntokens;
     const char  *win_result;   /* 当前窗口分支的临时变量名，NULL 表示不在窗口块内 */
     int          win_counter;  /* 窗口临时变量计数器 */
+    ChVec        vartypes;     /* PVarKind：定义词声明的变量类别（输入语句分派用） */
 } Parser;
+
+/* 变量定义词类别 */
+enum {
+    VK_NONE = 0,
+    VK_NUM,     /* 数字变量（整数） */
+    VK_FLOAT,   /* 小数变量 */
+    VK_STR,     /* 字符变量（任意文字） */
+    VK_ALPHA,   /* 字母变量（纯英文字母） */
+    VK_BOOL,    /* 布尔变量 */
+    VK_LIST,    /* 列表变量 */
+    VK_DICT,    /* 字典变量 */
+    VK_FUNC     /* 函数变量 */
+};
+
+typedef struct { const char *name; int kind; } PVarKind;
 
 /* ---------- 工具 ---------- */
 
@@ -65,6 +81,98 @@ static void err(Parser *p, int line, int col, const char *fmt, ...) {
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     ch_diag_add(p->diags, true, line, col, "%s", buf);
+}
+
+/* ---------- 变量定义词与输入语句 ---------- */
+
+static Expr *parse_expr(Parser *p);
+
+/* 登记「定义词声明的变量 -> 类别」（同名后者覆盖前者；函数体解析结束由调用方截断） */
+static void var_kind_set(Parser *p, const char *name, int kind) {
+    for (size_t i = 0; i < p->vartypes.len; i++) {
+        PVarKind *v = &CH_VEC_AT(p->vartypes, PVarKind, i);
+        if (strcmp(v->name, name) == 0) { v->kind = kind; return; }
+    }
+    PVarKind *v = CH_VEC_PUSH(p->vartypes, PVarKind);
+    v->name = ch_arena_strdup(p->arena, name);
+    v->kind = kind;
+}
+
+/* 查询变量的定义词类别；未声明返回 VK_NONE */
+static int var_kind_get(Parser *p, const char *name) {
+    for (size_t i = p->vartypes.len; i > 0; i--) {
+        PVarKind *v = &CH_VEC_AT(p->vartypes, PVarKind, i - 1);
+        if (strcmp(v->name, name) == 0) return v->kind;
+    }
+    return VK_NONE;
+}
+
+/* 构造简单类型标注（复用 parse_type 的手工构造方式） */
+static ChType *kind_annot(Parser *p, int kind) {
+    int ty;
+    switch (kind) {
+    case VK_NUM:   ty = TY_INT;    break;
+    case VK_FLOAT: ty = TY_FLOAT;  break;
+    case VK_STR:
+    case VK_ALPHA: ty = TY_STRING; break;
+    case VK_BOOL:  ty = TY_BOOL;   break;
+    case VK_LIST:  ty = TY_LIST;   break;
+    case VK_DICT:  ty = TY_DICT;   break;
+    case VK_FUNC:  ty = TY_FUNC;   break;
+    default:       return NULL;
+    }
+    ChType *t = ch_arena_alloc(p->arena, sizeof(ChType));
+    memset(t, 0, sizeof(*t));
+    t->kind = (TypeKind)ty;
+    return t;
+}
+
+/* 定义词的默认初值（函数变量无默认，须写初值） */
+static Expr *kind_default_init(Parser *p, int kind, int line, int col) {
+    Expr *callee;
+    switch (kind) {
+    case VK_NUM:   return ch_ast_int(p->arena, line, col, 0);
+    case VK_FLOAT: return ch_ast_float(p->arena, line, col, 0.0);
+    case VK_STR:
+    case VK_ALPHA: return ch_ast_string(p->arena, line, col, "");
+    case VK_BOOL:  return ch_ast_bool(p->arena, line, col, false);
+    case VK_LIST:
+        callee = ch_ast_ident(p->arena, line, col, "列表创建");
+        return ch_ast_call(p->arena, line, col, callee, NULL, 0);
+    case VK_DICT:
+        callee = ch_ast_ident(p->arena, line, col, "字典创建");
+        return ch_ast_call(p->arena, line, col, callee, NULL, 0);
+    default:       return NULL;
+    }
+}
+
+/* 解析「定义词 名字 [= 初值]」，返回填好的名字/标注/初值（stmt 与 decl 共用）。
+ * 定义词已由调用方 advance。 */
+static void parse_typed_var(Parser *p, int kind, int line, int col,
+                            const char **out_name, ChType **out_annot, Expr **out_init) {
+    const Token *name = expect(p, TK_IDENT, "变量名");
+    Expr *init = NULL;
+    if (match(p, TK_ASSIGN)) init = parse_expr(p);
+    if (!init) {
+        init = kind_default_init(p, kind, line, col);
+        if (!init) {
+            err(p, line, col, "函数变量定义必须带初值，如：函数变量 算子 = 翻倍");
+            init = ch_ast_nil(p->arena, line, col);
+        }
+    }
+    skip_newlines(p);
+    match(p, TK_SEMI);
+    if (name->text) var_kind_set(p, name->text, kind);
+    *out_name = name->text;
+    *out_annot = kind_annot(p, kind);
+    *out_init = init;
+}
+
+/* 「变量 / 令」定义已废弃的统一提示 */
+static void err_var_deprecated(Parser *p, int line, int col) {
+    err(p, line, col,
+        "「变量」定义已废弃，请改用：数字变量 / 小数变量 / 字符变量 / "
+        "字母变量 / 布尔变量 / 列表变量 / 字典变量 / 函数变量");
 }
 
 /* ---------- 类型标注解析 ---------- */
@@ -600,17 +708,68 @@ static Stmt *parse_stmt(Parser *p) {
     int line = t->line, col = t->col;
 
     switch (t->kind) {
-    case TK_KW_VAR: {
+    case TK_KW_VAR:
+        /* 「变量」定义已废弃，给出改用提示 */
         advance(p);
-        const Token *name = expect(p, TK_IDENT, "变量名");
-        ChType *annot = NULL;
-        if (match(p, TK_COLON)) annot = parse_type(p);
-        Expr *init = NULL;
-        if (match(p, TK_ASSIGN)) init = parse_expr(p);
-        skip_newlines(p);
-        /* 可选语句结束符 */
+        err_var_deprecated(p, line, col);
+        sync_stmt(p);
+        return NULL;
+    case TK_KW_NUMVAR:
+    case TK_KW_FLOATVAR:
+    case TK_KW_STRVAR:
+    case TK_KW_ALPHAVAR:
+    case TK_KW_BOOLVAR:
+    case TK_KW_LISTVAR:
+    case TK_KW_DICTVAR:
+    case TK_KW_FUNCVAR: {
+        int kind = t->kind == TK_KW_NUMVAR   ? VK_NUM
+                 : t->kind == TK_KW_FLOATVAR ? VK_FLOAT
+                 : t->kind == TK_KW_STRVAR   ? VK_STR
+                 : t->kind == TK_KW_ALPHAVAR ? VK_ALPHA
+                 : t->kind == TK_KW_BOOLVAR  ? VK_BOOL
+                 : t->kind == TK_KW_LISTVAR  ? VK_LIST
+                 : t->kind == TK_KW_DICTVAR  ? VK_DICT
+                                             : VK_FUNC;
+        advance(p);
+        const char *vname = NULL;
+        ChType *vannot = NULL;
+        Expr *vinit = NULL;
+        parse_typed_var(p, kind, line, col, &vname, &vannot, &vinit);
+        return ch_stmt_var(p->arena, line, col, vname, vannot, vinit);
+    }
+    case TK_KW_INPUT: {
+        /* 输入 【变量名】（也接受直接写变量名）：按定义词类型降糖为赋值 */
+        advance(p);
+        const Token *vt = peek(p);
+        if (vt->kind != TK_IDENT && vt->kind != TK_VARREF) {
+            err(p, vt->line, vt->col, "输入语句后应为要接收值的变量名，如：输入 【A】");
+            sync_stmt(p);
+            return NULL;
+        }
+        advance(p);
+        int kind = var_kind_get(p, vt->text);
+        const char *readfn = NULL;
+        switch (kind) {
+        case VK_NUM:   readfn = "读整数"; break;
+        case VK_FLOAT: readfn = "读小数"; break;
+        case VK_STR:   readfn = "读文字"; break;
+        case VK_ALPHA: readfn = "读字母"; break;
+        default:
+            if (kind == VK_NONE)
+                err(p, vt->line, vt->col,
+                    "「%s」未用定义词声明，输入语句只能作用于 数字变量/小数变量/字符变量/字母变量",
+                    vt->text);
+            else
+                err(p, vt->line, vt->col,
+                    "布尔/列表/字典变量不支持输入语句");
+            sync_stmt(p);
+            return NULL;
+        }
+        Expr *callee = ch_ast_ident(p->arena, line, col, readfn);
+        Expr *call = ch_ast_call(p->arena, line, col, callee, NULL, 0);
+        Expr *target = ch_ast_ident(p->arena, line, col, vt->text);
         match(p, TK_SEMI);
-        return ch_stmt_var(p->arena, line, col, name->text, annot, init);
+        return ch_stmt_assign(p->arena, line, col, target, call);
     }
     case TK_KW_CONST: {
         advance(p);
@@ -827,8 +986,10 @@ static Decl *parse_decl(Parser *p) {
         if (match(p, TK_ARROW)) ret = parse_type(p);
         skip_newlines(p);
         bool ind = false;
+        size_t saved_vartypes = p->vartypes.len;   /* 函数体不感知外层变量词类别 */
         Stmt *body = parse_block(p, &ind);
         if (!ind) expect(p, TK_KW_END, "'结束'");
+        p->vartypes.len = saved_vartypes;
         int pc = (int)params.len;
         Param *parr = ch_arena_alloc(p->arena, (size_t)(pc ? pc : 1) * sizeof(Param));
         if (pc) memcpy(parr, params.data, (size_t)pc * sizeof(Param));
@@ -837,14 +998,30 @@ static Decl *parse_decl(Parser *p) {
                             is_variadic, variadic_name, ret, body);
     }
     if (t->kind == TK_KW_VAR) {
+        /* 「变量」定义已废弃（顶层），给出改用提示 */
         advance(p);
-        const Token *name = expect(p, TK_IDENT, "变量名");
-        ChType *annot = NULL;
-        if (match(p, TK_COLON)) annot = parse_type(p);
-        Expr *init = NULL;
-        if (match(p, TK_ASSIGN)) init = parse_expr(p);
-        match(p, TK_SEMI);
-        return ch_decl_var(p->arena, line, col, name->text, annot, init);
+        err_var_deprecated(p, line, col);
+        sync_stmt(p);
+        return NULL;
+    }
+    if (t->kind == TK_KW_NUMVAR || t->kind == TK_KW_FLOATVAR ||
+        t->kind == TK_KW_STRVAR || t->kind == TK_KW_ALPHAVAR ||
+        t->kind == TK_KW_BOOLVAR || t->kind == TK_KW_LISTVAR ||
+        t->kind == TK_KW_DICTVAR || t->kind == TK_KW_FUNCVAR) {
+        int kind = t->kind == TK_KW_NUMVAR   ? VK_NUM
+                 : t->kind == TK_KW_FLOATVAR ? VK_FLOAT
+                 : t->kind == TK_KW_STRVAR   ? VK_STR
+                 : t->kind == TK_KW_ALPHAVAR ? VK_ALPHA
+                 : t->kind == TK_KW_BOOLVAR  ? VK_BOOL
+                 : t->kind == TK_KW_LISTVAR  ? VK_LIST
+                 : t->kind == TK_KW_DICTVAR  ? VK_DICT
+                                             : VK_FUNC;
+        advance(p);
+        const char *vname = NULL;
+        ChType *vannot = NULL;
+        Expr *vinit = NULL;
+        parse_typed_var(p, kind, line, col, &vname, &vannot, &vinit);
+        return ch_decl_var(p->arena, line, col, vname, vannot, vinit);
     }
     if (t->kind == TK_KW_CONST) {
         advance(p);
@@ -878,7 +1055,8 @@ static Decl *parse_decl(Parser *p) {
 
 AstNode **ch_parse(ChArena *arena, ChDiagList *diags,
                    const Token *tokens, size_t ntokens, int *out_count) {
-    Parser p = { arena, diags, tokens, 0, ntokens, NULL, 0 };
+    Parser p = { arena, diags, tokens, 0, ntokens, NULL, 0, {0} };
+    ch_vec_init(&p.vartypes, sizeof(PVarKind));
     ChVec decls;
     ch_vec_init(&decls, sizeof(AstNode*));
     skip_newlines(&p);

@@ -1024,6 +1024,23 @@ i64 rt_input_int(void) { return rt_str_to_int(rt_input_str()); }
 /* 输入数：读一行并按小数解析（非法输入得 0） */
 double rt_input_float(void) { return rt_str_to_float(rt_input_str()); }
 
+/* 字母输入（字母变量）：读一行，跳过前导空白，取连续英文字母段；
+ * 没有字母时得到空文字（C++ 流风格） */
+RtStr *rt_input_alpha(void) {
+    RtStr *s = rt_input_str();
+    if (!s) return str_alloc(0);
+    i64 i = 0;
+    while (i < s->len && (s->data[i] == ' ' || s->data[i] == '\t')) i++;
+    i64 start = i;
+    while (i < s->len &&
+           ((s->data[i] >= 'A' && s->data[i] <= 'Z') ||
+            (s->data[i] >= 'a' && s->data[i] <= 'z'))) i++;
+    if (i == start) return str_alloc(0);
+    RtStr *r = str_alloc(i - start);
+    for (i64 k = start; k < i; k++) r->data[k - start] = s->data[k];
+    return r;
+}
+
 /* ==================== 入口 ==================== */
 
 void __ch_main(void);
